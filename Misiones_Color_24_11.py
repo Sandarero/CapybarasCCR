@@ -46,11 +46,11 @@ def girar_alrededor(velocidad_izq, velocidad_der, angulo_objetivo, margen_error=
     hub.imu.reset_heading(0)
     left_motor.run(velocidad_izq)
     right_motor.run(velocidad_der)
-    
+
     signo = 1 if angulo_objetivo > 0 else -1
     while signo * hub.imu.heading() < signo * angulo_objetivo - margen_error:
         wait(10)
-        
+
     left_motor.brake()
     right_motor.brake()
     robot.use_gyro(True)
@@ -110,35 +110,83 @@ def mision_2():
     mover_recto(-750, 1000, 700)
 
 def mision_3():
-    mover_motor(motor_C, 1000, 360)
-    mover_motor(motor_C, -1000, 360)
+    mover_recto(600, 400, 500)
+    mover_recto(-175, 400, 500)
+    mover_motor(motor_C, 500, 390)
+    mover_recto(200, 500, 500)
+    mover_motor(motor_C, 350, -600)
 
 def mision_4():
-    girar_alrededor(0, 300, -90)
+    correr_juntos(
+        async_mover_motor(motor_D, 400, 150),
+        async_mover_recto(30, 1000, 1000)
+    )
+    girar(-53, 700)
+    mover_recto(500, 1000, 1000)
+    wait(500)   # antes: wait(time=0.5) = 0.5 ms (no esperaba nada)
+    mover_motor(motor_D, 5000, -180)
+    mover_recto(150, 1000, 1000)
+    girar(-40, 600)
+    girar_alrededor(500, 0, 10, 0)
+    mover_motor(motor_D, 40, 65)
+    mover_motor(motor_D, 40, -60)
+    girar(10, 600)
+    girar(-10, 600)
+    mover_recto(-9, 1000, 1000)
+    girar(70, 700)
+    mover_recto(120, 1000, 1000)
+    girar(45, 700)
+    correr_juntos(
+        async_mover_recto(190, 1000, 1000),
+        async_mover_motor(motor_D, 5000, 180)
+    )
+    mover_recto(130, 100, 350)
+    mover_recto(-70, 600, 700)
+    girar_alrededor(600, 0, 100, 0)
+    mover_recto(600, 1000, 1000)
 
 def mision_5():
-    correr_juntos(
-        async_mover_motor(motor_D, -800, 850),
-        async_mover_motor(motor_C, -400, 100),
-        async_mover_recto(385, 700, 500)
-    )
-    girar(45)
-    mover_recto(400, 700, 500)
-    girar(45)
-    mover_recto(570, 700, 400)
-    girar(45)
-    mover_recto(-80, 200, 200)
-    girar(45)
-    mover_recto(-50, 100, 100)
-    mover_motor(motor_C, 1000, 230)
-    wait(1000)
-    mover_recto(120, 200, 300)
-    correr_juntos(
-        async_mover_motor(motor_D, -900, 4500),
-        con_delay(3, async_mover_recto(-15, 50, 50))
-    )
-    wait(100)
-    mover_motor(motor_D, 800, 3200)
+    mover_recto(500, 600, 600)
+    mover_motor(motor_D, 1000, 90)
+    mover_motor(motor_D, 1000, -90)   # antes: (1000 -90) sin coma = error
+    wait(10)
+
+    mover_recto(130, 400, 500)
+    girar(50, 150)
+    mover_recto(280, 300, 300)
+    mover_motor(motor_C, -700, 200)
+    mover_recto(-400, 400, 500)
+
+def mision_6():
+    mover_motor(motor_C, 500, -380)
+
+def mision_7():
+    # Dos rutinas en una tarjeta: LEFT/RIGHT = A, BLUETOOTH = B. No sale sola.
+    while True:
+        botones = hub.buttons.pressed()
+
+        if Button.LEFT in botones or Button.RIGHT in botones:
+            mover_recto(500, 800, 800)
+            mover_motor(motor_D, 400, -90)
+            mover_recto(-120, 350, 400)
+            mover_motor(motor_D, 150, 120)
+            mover_recto(-350, 800, 900)
+            wait(500)
+
+        elif Button.BLUETOOTH in botones:
+            mover_recto(570, 800, 800)
+            girar(-30, 600)
+            mover_recto(150, 800, 900)
+            girar(70, 700)
+            mover_recto(120, 700, 800)
+            mover_motor(motor_C, 600, -180)
+            mover_recto(100, 500, 600)
+            mover_recto(-150, 700, 800)
+            girar(-45, 600)
+            mover_recto(-700, 800, 900)
+            wait(500)
+
+        wait(20)
 
 # SELECTOR POR COLORES Y BUCLE PRINCIPAL
 MISIONES = {
@@ -147,6 +195,8 @@ MISIONES = {
     (Color.GREEN, Color.RED): (3, mision_3),
     (Color.BLUE, Color.GREEN): (4, mision_4),
     (Color.YELLOW, Color.YELLOW): (5, mision_5),
+    (Color.YELLOW, Color.GREEN): (6, mision_6),
+    (Color.GREEN, Color.BLUE): (7, mision_7),
 }
 
 def color_estable(sensor, lecturas=5):
@@ -164,13 +214,13 @@ def elegir_y_correr_misiones():
     while True:
         c_izq = color_estable(sensor_izq)
         c_der = color_estable(sensor_der)
-        
+
         numero, funcion = MISIONES.get((c_izq, c_der), (0, None))
-        
+
         if numero != ultimo_numero:
             hub.display.number(numero)
             ultimo_numero = numero
-            
+
         if funcion is not None:
             pressed = hub.buttons.pressed()
             if Button.LEFT in pressed or Button.RIGHT in pressed:
